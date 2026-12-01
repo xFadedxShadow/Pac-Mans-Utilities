@@ -29,7 +29,7 @@ const isMac = typeof navigator !== 'undefined' && (/Mac|iPod|iPhone|iPad/.test(n
 
 module.exports = class PacMansUtilities {
     constructor() {
-        this.defaultSettings = { presets: [] };
+        this.defaultSettings = { presets: [], disableCopyIdToast: false };
         this.settings = {};
         this.highlightInterval = null;
         this.listener = null;
@@ -55,6 +55,9 @@ module.exports = class PacMansUtilities {
 
     normalizeSettings(obj) {
         if (!obj || typeof obj !== "object") return;
+        if (obj.disableCopyIdToast === undefined) {
+            obj.disableCopyIdToast = false;
+        }
         if (!Array.isArray(obj.presets)) {
             obj.presets = [];
         }
@@ -151,7 +154,9 @@ module.exports = class PacMansUtilities {
 
                     if (shouldCopy) {
                         this.copyToClipboard(userId);
-                        BdApi.UI.showToast(`Copied ID for ${name}: ${userId}`, { type: "success" });
+                        if (!this.settings.disableCopyIdToast) {
+                            BdApi.UI.showToast(`Copied ID for ${name}: ${userId}`, { type: "success" });
+                        }
                     }
                 }
             }
@@ -835,6 +840,52 @@ module.exports = class PacMansUtilities {
                 cursor: not-allowed;
                 opacity: 0.4;
             }
+            .pmu-switch-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                padding: 6px 12px;
+                border-radius: 999px;
+                border: 1px solid var(--background-tertiary);
+                background: var(--background-modifier-selected);
+                color: var(--interactive-normal);
+                font-size: 12px;
+                font-weight: 700;
+                line-height: 1;
+                cursor: pointer;
+                flex-shrink: 0;
+                transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+            }
+            .pmu-switch-btn[aria-pressed="true"] {
+                background: var(--brand-experiment, #5865f2);
+                border-color: var(--brand-experiment, #5865f2);
+                color: #ffffff;
+            }
+            .pmu-switch-track {
+                width: 28px;
+                height: 16px;
+                border-radius: 999px;
+                background: rgba(0, 0, 0, 0.35);
+                position: relative;
+                transition: background 0.15s ease;
+                flex-shrink: 0;
+            }
+            .pmu-switch-btn[aria-pressed="true"] .pmu-switch-track {
+                background: rgba(255, 255, 255, 0.28);
+            }
+            .pmu-switch-knob {
+                width: 12px;
+                height: 12px;
+                border-radius: 50%;
+                background: #ffffff;
+                position: absolute;
+                top: 2px;
+                left: 2px;
+                transition: transform 0.15s ease;
+            }
+            .pmu-switch-btn[aria-pressed="true"] .pmu-switch-knob {
+                transform: translateX(12px);
+            }
             .pmu-input, .pmu-select {
                 width: 100%;
                 min-width: 0;
@@ -999,6 +1050,35 @@ module.exports = class PacMansUtilities {
 
         const toolbarRight = document.createElement("div");
         toolbarRight.style.cssText = "display: flex; gap: 10px; align-items: center; flex-wrap: wrap;";
+
+        const toastSwitchBtn = document.createElement("button");
+        toastSwitchBtn.type = "button";
+        toastSwitchBtn.className = "pmu-switch-btn";
+        toastSwitchBtn.title = "Toggle whether toast notifications appear when a User ID is copied";
+
+        const toastSwitchLabel = document.createElement("span");
+        const toastSwitchTrack = document.createElement("span");
+        toastSwitchTrack.className = "pmu-switch-track";
+        const toastSwitchKnob = document.createElement("span");
+        toastSwitchKnob.className = "pmu-switch-knob";
+        toastSwitchTrack.appendChild(toastSwitchKnob);
+
+        const syncToastSwitch = () => {
+            const enabled = !this.settings.disableCopyIdToast;
+            toastSwitchBtn.setAttribute("aria-pressed", String(enabled));
+            toastSwitchLabel.innerText = enabled ? "Copy Toast: ON" : "Copy Toast: OFF";
+        };
+        syncToastSwitch();
+
+        toastSwitchBtn.onclick = () => {
+            this.settings.disableCopyIdToast = !this.settings.disableCopyIdToast;
+            BdApi.Data.save("PacMansUtilities", "settings", this.settings);
+            syncToastSwitch();
+        };
+
+        toastSwitchBtn.appendChild(toastSwitchLabel);
+        toastSwitchBtn.appendChild(toastSwitchTrack);
+        toolbarRight.appendChild(toastSwitchBtn);
 
         const importSingleInput = document.createElement("input");
         importSingleInput.type = "file";
